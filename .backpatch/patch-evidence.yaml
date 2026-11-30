@@ -1,0 +1,21 @@
+schema: osera-patch-evidence/0.1.0
+producer: moderne
+release: 12.1.14.Final-backpatch-00001
+baseline: v12.1.14.Final+backpatch.baseline
+fixes:
+  - cve: CVE-2023-3629
+    upstream_fix_url: https://github.com/infinispan/infinispan/commit/1e3cc542336d2f49743ab8176ed6f1175e034c59
+    advisory_url: https://nvd.nist.gov/vuln/detail/CVE-2023-3629
+    patch_commit_url: https://github.com/moderne-backpatch-alliance/backpatch-infinispan/commit/05d3971
+    basis: adapted
+    artifacts:
+      - org.infinispan:infinispan-server-rest
+    note: New in this release; ported onto 12.1.14.Final; fixed at 12.1.14.Final-backpatch-00001 (backpatch-infinispan@05d3971).
+tests:
+  commit: 05d39717448d31e1a5e5bb945889f6aef7a901b1
+  command: mvn -B -T1 -pl server/rest -am -Dtest=org/infinispan/rest/**/*Test -Dsurefire.failIfNoSpecifiedTests=false -DfailIfNoTests=false -Dmaven.test.failure.ignore=true clean package
+  runtime: openjdk version 11.0.20 2023-07-18 LTS, Apache Maven 3.9.16
+  report: infinispan-server-rest-12.1.14.Final-backpatch-00001-tests.zip
+  report_sha256: 2679dbbe1334e2290825c19137ec592557373276dc80d2b966c7f7aaf441a9c2
+  result: pass
+  note: "849 tests at the patch commit, 0 of them skipped by the suite, 0 failed, 0 errors. Not in this report: server/rest/src/test/java/org/infinispan/rest/resources/AbstractRestResourceTest.java (the REST resource tests' base class, run through its subclasses (CacheV2ResourceTest and others), never on its own). Built and tested on Zulu 11.0.20 (Central's infinispan-server-rest-12.1.14.Final.jar names Build-Jdk-Spec 11; the baseline built here equals Central's jar class for class), Maven 3.9.16. The suite is infinispan-server-rest's (mvn package -pl server/rest -am, tests selected to org/infinispan/rest/**/*Test: the modules it builds on are compiled, their own suites are not run)."
