@@ -60,9 +60,11 @@ public class AbstractRestResourceTest extends MultipleCacheManagersTest {
    public static final String REALM = "ApplicationRealm";
    public static final Subject ADMIN_USER = TestingUtil.makeSubject("ADMIN", ScriptingManager.SCRIPT_MANAGER_ROLE, ProtobufMetadataManager.SCHEMA_MANAGER_ROLE);
    public static final Subject USER = TestingUtil.makeSubject("USER", ScriptingManager.SCRIPT_MANAGER_ROLE, ProtobufMetadataManager.SCHEMA_MANAGER_ROLE);
+   public static final Subject READER = TestingUtil.makeSubject("READER");
 
    private final MBeanServerLookup mBeanServerLookup = TestMBeanServerLookup.create();
    protected RestClient client;
+   protected RestClient adminClient;
    private static final int NUM_SERVERS = 2;
    private final List<RestServerHelper> restServers = new ArrayList<>(NUM_SERVERS);
 
@@ -113,7 +115,8 @@ public class AbstractRestResourceTest extends MultipleCacheManagersTest {
    protected void addSecurity(GlobalConfigurationBuilder globalBuilder) {
       globalBuilder.security().authorization().enable().principalRoleMapper(new IdentityRoleMapper())
             .role("ADMIN").permission(AuthorizationPermission.ALL)
-            .role("USER").permission(AuthorizationPermission.WRITE, AuthorizationPermission.READ, AuthorizationPermission.EXEC);
+            .role("USER").permission(AuthorizationPermission.WRITE, AuthorizationPermission.READ, AuthorizationPermission.EXEC)
+            .role("READER").permission(AuthorizationPermission.READ);
    }
 
    @Override
@@ -140,7 +143,7 @@ public class AbstractRestResourceTest extends MultipleCacheManagersTest {
             }).toArray(String[]::new));
             RestServerHelper restServerHelper = new RestServerHelper(cm);
             if (isSecurityEnabled()) {
-               BasicAuthenticator basicAuthenticator = new BasicAuthenticator(new SimpleSecurityDomain(ADMIN_USER, USER), REALM);
+               BasicAuthenticator basicAuthenticator = new BasicAuthenticator(new SimpleSecurityDomain(ADMIN_USER, USER, READER), REALM);
                restServerHelper.withAuthenticator(basicAuthenticator);
             }
             if (ssl) {
@@ -152,6 +155,7 @@ public class AbstractRestResourceTest extends MultipleCacheManagersTest {
          }
       });
       client = RestClient.forConfiguration(getClientConfig().build());
+      adminClient = RestClient.forConfiguration(getClientConfig().security().authentication().username("admin").password("admin").build());
    }
 
    protected RestServerHelper restServer() {
@@ -168,6 +172,7 @@ public class AbstractRestResourceTest extends MultipleCacheManagersTest {
          return null;
       });
       Util.close(client);
+      Util.close(adminClient);
    }
 
    @AfterMethod

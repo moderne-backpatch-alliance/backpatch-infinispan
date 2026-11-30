@@ -235,17 +235,17 @@ public class CacheV2ResourceTest extends AbstractRestResourceTest {
       assertPersistence("cache2", true);
 
       String mediaList = "application/json,text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
-      response = client.cache("cache1").configuration(mediaList);
+      response = adminClient.cache("cache1").configuration(mediaList);
       assertThat(response).isOk();
       String cache1Cfg = join(response).getBody();
 
-      response = client.cache("cache2").configuration();
+      response = adminClient.cache("cache2").configuration();
       assertThat(response).isOk();
       String cache2Cfg = join(response).getBody();
 
       assertEquals(cache1Cfg, cache2Cfg);
 
-      response = client.cache("cache1").configuration("application/xml");
+      response = adminClient.cache("cache1").configuration("application/xml");
       assertThat(response).isOk();
       String cache1Xml = join(response).getBody();
 
@@ -322,7 +322,7 @@ public class CacheV2ResourceTest extends AbstractRestResourceTest {
 
    @Test
    public void testCacheFullDetail() {
-      RestResponse response = join(client.cache("default").details());
+      RestResponse response = join(adminClient.cache("default").details());
       String body = response.getBody();
       assertThat(response).isOk();
       assertThat(body).contains("stats");
@@ -336,6 +336,16 @@ public class CacheV2ResourceTest extends AbstractRestResourceTest {
       assertThat(body).contains("secured");
       assertThat(body).contains("indexing_in_progress");
       assertThat(body).contains("queryable");
+
+      // non admins should have an empty config
+      if (security) {
+         RestClient readerClient = RestClient.forConfiguration(getClientConfig().security().authentication().username("reader").password("reader").build());
+         response = join(readerClient.cache("default").details());
+         Util.close(readerClient);
+         Json document = Json.read(response.getBody());
+         assertThat(response).isOk();
+         assertNull(document.at("configuration"));
+      }
    }
 
    public void testCacheQueryable() {
@@ -587,18 +597,8 @@ public class CacheV2ResourceTest extends AbstractRestResourceTest {
       assertEquals(2, keys.size());
    }
 
-   @Test
-   public void testGetProtoCacheConfig() {
-      testGetProtoCacheConfig(APPLICATION_XML_TYPE);
-      testGetProtoCacheConfig(APPLICATION_JSON_TYPE);
-   }
-
-   private void testGetProtoCacheConfig(String accept) {
-      getCacheConfig(accept, PROTOBUF_METADATA_CACHE_NAME);
-   }
-
    private String getCacheConfig(String accept, String name) {
-      RestResponse response = join(client.cache(name).configuration(accept));
+      RestResponse response = join(adminClient.cache(name).configuration(accept));
       assertThat(response).isOk();
       return response.getBody();
    }

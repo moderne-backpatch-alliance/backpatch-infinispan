@@ -63,6 +63,7 @@ import org.infinispan.rest.framework.RestRequest;
 import org.infinispan.rest.framework.RestResponse;
 import org.infinispan.rest.framework.impl.Invocations;
 import org.infinispan.rest.logging.Log;
+import org.infinispan.security.AuthorizationManager;
 import org.infinispan.security.AuthorizationPermission;
 import org.infinispan.stats.Stats;
 import org.infinispan.upgrade.RollingUpgradeManager;
@@ -333,10 +334,12 @@ public class CacheResourceV2 extends BaseCacheResource implements ResourceHandle
       if (cache == null)
          return notFoundResponseFuture();
 
-      return CompletableFuture.supplyAsync(() -> getDetailResponse(cache), invocationHelper.getExecutor());
+      return CompletableFuture.supplyAsync(() -> getDetailResponse(request, cache), invocationHelper.getExecutor());
    }
 
-   private RestResponse getDetailResponse(Cache<?, ?> cache) {
+   private RestResponse getDetailResponse(RestRequest request, Cache<?, ?> cache) {
+      // We escalate privileges to obtain various items of the configuration, but we need to take care about
+      // the details included in the response
       Configuration configuration = SecurityActions.getCacheConfiguration(cache.getAdvancedCache());
       Stats stats = null;
       Boolean rehashInProgress = null;
@@ -367,7 +370,19 @@ public class CacheResourceV2 extends BaseCacheResource implements ResourceHandle
 
       CacheFullDetail fullDetail = new CacheFullDetail();
       fullDetail.stats = stats;
-      fullDetail.configuration = invocationHelper.getJsonWriter().toJSON(configuration);
+      // Only include the full configuration if ADMIN
+      AuthorizationManager authorizationManager = SecurityActions.getCacheAuthorizationManager(cache.getAdvancedCache());
+      try {
+         if (authorizationManager == null) {
+            // Cache is not secured, use the global authz
+            invocationHelper.getRestCacheManager().getAuthorizer().checkPermission(request.getSubject(), AuthorizationPermission.ADMIN);
+         } else {
+            authorizationManager.checkPermission(request.getSubject(), AuthorizationPermission.ADMIN);
+         }
+         fullDetail.configuration = invocationHelper.getJsonWriter().toJSON(configuration);
+      } catch (SecurityException ex) {
+         // Admin is needed
+      }
       fullDetail.size = size;
       fullDetail.rehashInProgress = rehashInProgress;
       fullDetail.indexingInProgress = indexingInProgress;
@@ -396,7 +411,12 @@ public class CacheResourceV2 extends BaseCacheResource implements ResourceHandle
       if (cache == null)
          return notFoundResponseFuture();
 
-      Configuration cacheConfiguration = SecurityActions.getCacheConfiguration(cache.getAdvancedCache());
+      AuthorizationManager authorizationManager = SecurityActions.getCacheAuthorizationManager(cache.getAdvancedCache());
+      if (authorizationManager == null) {
+         // Cache is not secured, use the global authz
+         invocationHelper.getRestCacheManager().getAuthorizer().checkPermission(AuthorizationPermission.ADMIN);
+      }
+      Configuration cacheConfiguration = cache.getCacheConfiguration();
       ParserRegistry registry = new ParserRegistry();
 
       switch (accept.getTypeSubtype()) {
@@ -467,8 +487,11 @@ public class CacheResourceV2 extends BaseCacheResource implements ResourceHandle
             json.set("queryable", queryable);
          }
 
+         if (configuration != null) {
+            json.set("configuration", Json.factory().raw(configuration));
+         }
+
          return json
-               .set("configuration", Json.factory().raw(configuration))
                .set("bounded", bounded)
                .set("indexed", indexed)
                .set("persistent", persistent)
